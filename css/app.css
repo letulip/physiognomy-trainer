@@ -352,7 +352,7 @@ input[type="search"] {
 
 .grade-buttons {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 12px;
   margin-top: 16px;
 }
@@ -369,6 +369,11 @@ input[type="search"] {
 .btn-grade.badx {
   background: var(--bad-soft);
   color: var(--bad);
+}
+
+.btn-grade.forgotx {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .btn-grade.good {

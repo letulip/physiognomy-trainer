@@ -5,7 +5,7 @@
  * которые подключены в index.html скриптами до этого файла.
  */
 (function () {
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.1.0';
 
   // ---------- индекс данных (строится один раз при загрузке) ----------
   const byId = {};
@@ -29,6 +29,7 @@
   let activeScreen = 'screen-home';
   let cardsSession = null; // { queue:[{id,dir}], index, total, phase:'question'|'answered'|'graded', hint }
   let troubleSession = null; // та же форма
+  let forgotSession = null; // та же форма (повторение очереди «Забытое»)
   let quizSession = null; // { queue:[{id,dir,options}], index, total, selected, answered, score, mistakes, sectionId, sectionLabel, lastHint }
   let lastResults = null; // { score, total, mistakes, sectionId }
 
@@ -119,6 +120,12 @@
     return flatCards.filter((c) => inTroublePool(c.id));
   }
 
+  // Очередь «Забытое»: карточки, отмеченные оценкой «Забыл». Выход из очереди –
+  // уверенное «Знал» в этом режиме, когда обе формы на стабильном уровне.
+  function forgotPool() {
+    return flatCards.filter((c) => store.forgot[c.id]);
+  }
+
   // ---------- навигация между экранами ----------
 
   function show(name) {
@@ -149,12 +156,14 @@
     else if (name === 'screen-quiz') { if (quizSession) renderQuizRun(); else renderQuizSetup(); }
     else if (name === 'screen-results') renderResults();
     else if (name === 'screen-trouble') startOrRenderTrouble();
+    else if (name === 'screen-forgot') startOrRenderForgot();
     else if (name === 'screen-progress') renderProgress();
   }
 
   function exitToHome() {
     cardsSession = null;
     troubleSession = null;
+    forgotSession = null;
     quizSession = null;
     show('screen-home');
   }
@@ -207,6 +216,12 @@
     if (badgeTrouble) badgeTrouble.textContent = String(troubleCount);
     const navTrouble = document.getElementById('nav-trouble');
     if (navTrouble) navTrouble.disabled = troubleCount === 0;
+
+    const forgotCount = forgotPool().length;
+    const badgeForgot = document.getElementById('badge-forgot');
+    if (badgeForgot) badgeForgot.textContent = String(forgotCount);
+    const navForgot = document.getElementById('nav-forgot');
+    if (navForgot) navForgot.disabled = forgotCount === 0;
 
     wireNav();
   }
@@ -282,7 +297,8 @@
     if (phase === 'answered') {
       html += '<div class="grade-buttons">';
       html += '<button type="button" class="btn-grade badx" id="grade-no">Не знал <span class="key-hint">1</span></button>';
-      html += '<button type="button" class="btn-grade good" id="grade-yes">Знал <span class="key-hint">2</span></button>';
+      html += '<button type="button" class="btn-grade forgotx" id="grade-forgot">Забыл <span class="key-hint">2</span></button>';
+      html += '<button type="button" class="btn-grade good" id="grade-yes">Знал <span class="key-hint">3</span></button>';
       html += '</div>';
     } else if (phase === 'graded') {
       html += '<div class="hint-line" aria-live="polite">' + escapeHtml(hint || '') + '</div>';
@@ -300,9 +316,11 @@
       };
     }
     const noBtn = document.getElementById('grade-no');
+    const forgotBtn = document.getElementById('grade-forgot');
     const yesBtn = document.getElementById('grade-yes');
-    if (noBtn) noBtn.onclick = () => onGrade(false);
-    if (yesBtn) yesBtn.onclick = () => onGrade(true);
+    if (noBtn) noBtn.onclick = () => onGrade('no');
+    if (forgotBtn) forgotBtn.onclick = () => onGrade('forgot');
+    if (yesBtn) yesBtn.onclick = () => onGrade('yes');
   }
 
   function emptyStateHtml(message, btnId, btnLabel, useDataGo) {
@@ -321,9 +339,9 @@
     if (session.phase === 'question' && (e.key === ' ' || e.key === 'Enter')) {
       e.preventDefault();
       onFlip();
-    } else if (session.phase === 'answered' && (e.key === '1' || e.key === '2')) {
+    } else if (session.phase === 'answered' && (e.key === '1' || e.key === '2' || e.key === '3')) {
       e.preventDefault();
-      onGrade(e.key === '2');
+      onGrade(e.key === '1' ? 'no' : (e.key === '2' ? 'forgot' : 'yes'));
     } else if (session.phase === 'graded' && (e.key === ' ' || e.key === 'Enter')) {
       e.preventDefault();
       onAdvance();
@@ -378,19 +396,26 @@
     renderCards();
   }
 
-  function answerCard(ok) {
+  function answerCard(grade) {
     if (!cardsSession || cardsSession.index >= cardsSession.total) return;
     const entry = cardsSession.queue[cardsSession.index];
     const p = getProgress(entry.id);
     const now = Date.now();
-    const result = SRS.applyAnswer(p[entry.dir], { ok, mode: 'cards', now });
+    const result = SRS.applyAnswer(p[entry.dir], { grade, mode: 'cards', now });
     p[entry.dir] = result.form;
     p.lastSeen = now;
     store.stats.totalAnswers += 1;
-    if (ok) store.stats.totalCorrect += 1;
-    else store.wrong[entry.id] = (store.wrong[entry.id] || 0) + 1;
+    let hint = result.hint;
+    if (grade === 'yes') {
+      store.stats.totalCorrect += 1;
+    } else if (grade === 'forgot') {
+      store.forgot[entry.id] = now;
+      hint = hint || 'В очереди «Забытое»';
+    } else {
+      store.wrong[entry.id] = (store.wrong[entry.id] || 0) + 1;
+    }
     saveNow();
-    cardsSession.hint = result.hint;
+    cardsSession.hint = hint;
     cardsSession.phase = 'graded';
     renderCards();
   }
@@ -454,23 +479,27 @@
     renderTrouble();
   }
 
-  function answerTrouble(ok) {
+  function answerTrouble(grade) {
     if (!troubleSession || troubleSession.index >= troubleSession.total) return;
     const entry = troubleSession.queue[troubleSession.index];
     const p = getProgress(entry.id);
     const now = Date.now();
-    const result = SRS.applyAnswer(p[entry.dir], { ok, mode: 'trouble', now });
+    const result = SRS.applyAnswer(p[entry.dir], { grade, mode: 'trouble', now });
     p[entry.dir] = result.form;
     p.lastSeen = now;
     store.stats.totalAnswers += 1;
-    if (ok) {
+    let hint = result.hint;
+    if (grade === 'yes') {
       store.stats.totalCorrect += 1;
       if (p.fwd.lvl >= SRS.SCHEDULE_GATE && p.rev.lvl >= SRS.SCHEDULE_GATE) delete store.wrong[entry.id];
+    } else if (grade === 'forgot') {
+      store.forgot[entry.id] = now;
+      hint = hint || 'В очереди «Забытое»';
     } else {
       store.wrong[entry.id] = (store.wrong[entry.id] || 0) + 1;
     }
     saveNow();
-    troubleSession.hint = result.hint;
+    troubleSession.hint = hint;
     troubleSession.phase = 'graded';
     renderTrouble();
   }
@@ -496,6 +525,87 @@
     const card = byId[entry.id];
     area.innerHTML = flipCardHtml(card, entry.dir, troubleSession.phase, troubleSession.hint);
     wireFlipCard(troubleSession, troubleOnFlip, answerTrouble, troubleOnAdvance);
+    wireNav();
+  }
+
+  // ---------- забытое ----------
+
+  function startOrRenderForgot() {
+    if (!forgotSession) {
+      const now = Date.now();
+      const pool = forgotPool();
+      shuffleInPlace(pool);
+      const queue = pool.map((c) => ({ id: c.id, dir: SRS.chooseDirection(peekProgress(c.id), now) }));
+      forgotSession = { queue, index: 0, total: queue.length, phase: 'question', hint: '' };
+    }
+    renderForgot();
+  }
+
+  function forgotOnFlip() {
+    if (!forgotSession) return;
+    forgotSession.phase = 'answered';
+    renderForgot();
+  }
+
+  function forgotOnAdvance() {
+    if (!forgotSession) return;
+    forgotSession.index += 1;
+    forgotSession.phase = 'question';
+    forgotSession.hint = '';
+    renderForgot();
+  }
+
+  function answerForgot(grade) {
+    if (!forgotSession || forgotSession.index >= forgotSession.total) return;
+    const entry = forgotSession.queue[forgotSession.index];
+    const p = getProgress(entry.id);
+    const now = Date.now();
+    // Механика как в работе над ошибками: верный ответ закрепляет форму сразу на гейте.
+    const result = SRS.applyAnswer(p[entry.dir], { grade, mode: 'trouble', now });
+    p[entry.dir] = result.form;
+    p.lastSeen = now;
+    store.stats.totalAnswers += 1;
+    let hint = result.hint;
+    if (grade === 'yes') {
+      store.stats.totalCorrect += 1;
+      if (p.fwd.lvl >= SRS.SCHEDULE_GATE && p.rev.lvl >= SRS.SCHEDULE_GATE) {
+        delete store.forgot[entry.id];
+        hint = 'Из «Забытого» убрано';
+      }
+    } else if (grade === 'forgot') {
+      store.forgot[entry.id] = now;
+      hint = hint || 'Остаётся в «Забытом»';
+    } else {
+      store.wrong[entry.id] = (store.wrong[entry.id] || 0) + 1;
+    }
+    saveNow();
+    forgotSession.hint = hint;
+    forgotSession.phase = 'graded';
+    renderForgot();
+  }
+
+  function renderForgot() {
+    const label = document.getElementById('forgot-session-label');
+    const area = document.getElementById('forgot-area');
+    if (!area) return;
+
+    const done = !forgotSession || forgotSession.index >= forgotSession.total;
+    if (done) {
+      if (label) label.textContent = forgotSession ? (forgotSession.total + ' из ' + forgotSession.total) : '0 из 0';
+      const left = forgotPool().length;
+      const msg = forgotSession && forgotSession.total > 0
+        ? (left > 0 ? 'Круг пройден. В очереди осталось: ' + left + '.' : 'Забытое повторено и закреплено.')
+        : 'Очередь «Забытое» пуста.';
+      area.innerHTML = emptyStateHtml(msg, 'screen-home', 'Домой', true);
+      wireNav();
+      return;
+    }
+
+    if (label) label.textContent = (forgotSession.index + 1) + ' из ' + forgotSession.total;
+    const entry = forgotSession.queue[forgotSession.index];
+    const card = byId[entry.id];
+    area.innerHTML = flipCardHtml(card, entry.dir, forgotSession.phase, forgotSession.hint);
+    wireFlipCard(forgotSession, forgotOnFlip, answerForgot, forgotOnAdvance);
     wireNav();
   }
 
@@ -782,7 +892,8 @@
       summaryEl.innerHTML =
         '<div class="summary-row"><span class="num">' + store.stats.totalAnswers + '</span> ' + plural(store.stats.totalAnswers, 'ответ', 'ответа', 'ответов') + ' всего</div>' +
         '<div class="summary-row"><span class="num">' + acc + '%</span> точность</div>' +
-        '<div class="summary-row"><span class="num">' + dueForms + '</span> к повторению сегодня</div>';
+        '<div class="summary-row"><span class="num">' + dueForms + '</span> к повторению сегодня</div>' +
+        '<div class="summary-row"><span class="num">' + forgotPool().length + '</span> в очереди «Забытое»</div>';
     }
 
     if (historyEl) {
@@ -921,6 +1032,8 @@
       handleFlipKey(e, cardsSession, cardsOnFlip, answerCard, cardsOnAdvance);
     } else if (activeScreen === 'screen-trouble') {
       handleFlipKey(e, troubleSession, troubleOnFlip, answerTrouble, troubleOnAdvance);
+    } else if (activeScreen === 'screen-forgot') {
+      handleFlipKey(e, forgotSession, forgotOnFlip, answerForgot, forgotOnAdvance);
     } else if (activeScreen === 'screen-quiz') {
       handleQuizKey(e);
     }
@@ -933,6 +1046,8 @@
     if (cardsExit) cardsExit.onclick = exitToHome;
     const troubleExit = document.getElementById('trouble-exit-btn');
     if (troubleExit) troubleExit.onclick = exitToHome;
+    const forgotExit = document.getElementById('forgot-exit-btn');
+    if (forgotExit) forgotExit.onclick = exitToHome;
     const quizExit = document.getElementById('quiz-exit-btn');
     if (quizExit) quizExit.onclick = exitToHome;
 

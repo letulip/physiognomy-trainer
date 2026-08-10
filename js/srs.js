@@ -60,10 +60,16 @@ function decayForm(f, now) {
 
 // Применить ответ к форме. ЧИСТАЯ функция: не мутирует переданный form, возвращает
 // { form: новыйОбъектФормы, hint: строка-подсказка для интерфейса (может быть пустой) }.
+//   grade: 'yes'    – вспомнил (эквивалент ok: true);
+//          'no'     – не знал: минус два уровня, ревью немедленно;
+//          'forgot' – знал, но забыл: мягкий откат на один уровень, ревью немедленно
+//                     (очередь «Забытое» ведёт app.js, движок про неё не знает);
+//   ok – прежняя булева форма, поддерживается для обратной совместимости.
 //   mode: 'cards'   – припоминание с самооценкой, потолок FORM_MAX;
 //         'trouble' – работа над ошибками, потолок FORM_MAX, слабые формы подтягиваются сразу до гейта;
 //         'quiz'    – узнавание (выбор из 4), потолок QUIZ_FORM_CAP.
-function applyAnswer(form, { ok, mode, now }) {
+function applyAnswer(form, { ok, grade, mode, now }) {
+  const g = grade || (ok ? 'yes' : 'no');
   const f = {
     lvl: form.lvl,
     due: form.due || 0,
@@ -73,7 +79,13 @@ function applyAnswer(form, { ok, mode, now }) {
   };
   let hint = '';
 
-  if (ok) {
+  if (g === 'forgot') {
+    f.lvl = Math.max(0, f.lvl - 1);
+    f.due = now;
+    return { form: f, hint };
+  }
+
+  if (g === 'yes') {
     f.correct += 1;
     const modeCap = mode === 'quiz' ? QUIZ_FORM_CAP : FORM_MAX;
 

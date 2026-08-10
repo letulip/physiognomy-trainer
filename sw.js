@@ -3,7 +3,7 @@
  * Service worker тренажёра «Физиогномика». Стратегия: cache-first + фоновое обновление.
  * Версия кеша зашита в имени CACHE – меняй при выкладке новой версии ассетов.
  */
-const CACHE = 'physiognomy-v1.0.0';
+const CACHE = 'physiognomy-v1.1.0';
 const ASSETS = [
   './',
   './index.html',

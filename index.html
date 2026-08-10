@@ -30,6 +30,10 @@
     <button type="button" class="nav-card" data-go="screen-quiz">
       <span class="nav-card-title">Тест</span>
     </button>
+    <button type="button" class="nav-card" id="nav-forgot" data-go="screen-forgot">
+      <span class="nav-card-title">Забытое</span>
+      <span class="badge" id="badge-forgot"></span>
+    </button>
     <button type="button" class="nav-card" id="nav-trouble" data-go="screen-trouble">
       <span class="nav-card-title">Работа над ошибками</span>
       <span class="badge" id="badge-trouble"></span>
@@ -90,6 +94,14 @@
     <button type="button" class="btn-link" id="trouble-exit-btn">Выйти</button>
   </div>
   <div id="trouble-area"></div>
+</section>
+
+<section id="screen-forgot" class="screen hidden">
+  <div class="session-bar">
+    <span class="eyebrow num" id="forgot-session-label">0 из 0</span>
+    <button type="button" class="btn-link" id="forgot-exit-btn">Выйти</button>
+  </div>
+  <div id="forgot-area"></div>
 </section>
 
 <section id="screen-progress" class="screen hidden">

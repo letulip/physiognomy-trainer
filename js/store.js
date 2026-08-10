@@ -6,7 +6,7 @@
  * снимок сырья в 'physiognomy.store.bak'. Модуль не знает о DOM-экранах, только о данных.
  */
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const STORE_KEY = 'physiognomy.store';
 
 function defaultStore() {
@@ -14,6 +14,7 @@ function defaultStore() {
     schemaVersion: SCHEMA_VERSION,
     progress: {}, // cardId -> { fwd:{lvl,due,peak,correct,wrong}, rev:{...}, lastSeen }
     wrong: {}, // cardId -> счётчик ошибок в тестах
+    forgot: {}, // cardId -> timestamp последней отметки «забыл» (очередь «Забытое»)
     history: [], // [{date:'2026-08-10', label:'Все разделы', score, total}]
     stats: { totalAnswers: 0, totalCorrect: 0 },
     settings: { theme: 'auto', quizLen: 15, newPerSession: 7 },
@@ -61,6 +62,12 @@ function looksLikeStore(obj) {
 function migrate(s) {
   let store = isPlainObject(s) ? s : {};
   if (typeof store.schemaVersion !== 'number') store.schemaVersion = 0;
+
+  // v2 (10.08.2026): очередь «Забытое» – store.forgot: cardId -> timestamp отметки.
+  if (store.schemaVersion < 2) {
+    if (!isPlainObject(store.forgot)) store.forgot = {};
+    store.schemaVersion = 2;
+  }
 
   // будущие шаги миграции добавлять здесь по возрастанию версии
 
