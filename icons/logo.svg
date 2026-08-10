@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Фон: бумага -->
+  <rect width="512" height="512" fill="#F6F5F1"/>
+  <!-- Овал лица -->
+  <ellipse cx="256" cy="262" rx="122" ry="152" fill="#FFFFFF" stroke="#7A4A21" stroke-width="20"/>
+  <!-- Границы трёх зон лица -->
+  <line x1="150" y1="213" x2="362" y2="213" stroke="#7A4A21" stroke-width="12" stroke-linecap="round"/>
+  <line x1="140" y1="311" x2="372" y2="311" stroke="#7A4A21" stroke-width="12" stroke-linecap="round"/>
+</svg>

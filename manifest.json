@@ -1,0 +1,31 @@
+{
+  "name": "Физиогномика – тренажёр",
+  "short_name": "Физиогномика",
+  "description": "Строгий тренажёр запоминания пар «признак лица – трактовка» по материалам курса физиогномики",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "ru",
+  "background_color": "#F6F5F1",
+  "theme_color": "#7A4A21",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
