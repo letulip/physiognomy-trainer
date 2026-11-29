@@ -3,7 +3,7 @@
  * Service worker тренажёра «Физиогномика». Стратегия: cache-first + фоновое обновление.
  * Версия кеша зашита в имени CACHE – меняй при выкладке новой версии ассетов.
  */
-const CACHE = 'physiognomy-v1.1.0';
+const CACHE = 'physiognomy-v1.1.1';
 const ASSETS = [
   './',
   './index.html',
@@ -29,9 +29,11 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  // CacheStorage общий для всего origin letulip.github.io, где живут и другие приложения:
+  // удаляем только свои старые кеши (по префиксу), чужие не трогаем.
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('physiognomy-') && key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
